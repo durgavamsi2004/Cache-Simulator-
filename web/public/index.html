@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cache Simulator Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+    font-family:Segoe UI;
+    background:#0f172a;
+    color:white;
+    margin:0;
+}
+
+.container{
+    width:1000px;
+    margin:auto;
+    margin-top:30px;
+}
+
+.card{
+    background:#1e293b;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:20px;
+}
+
+h1{
+    text-align:center;
+}
+
+input,select,button{
+    padding:10px;
+    margin:6px;
+    border-radius:6px;
+    border:none;
+}
+
+button{
+    background:#22c55e;
+    color:white;
+    cursor:pointer;
+}
+
+table{
+    width:100%;
+    background:white;
+    color:black;
+    border-radius:10px;
+    border-collapse:collapse;
+}
+
+th,td{
+    padding:10px;
+    text-align:center;
+}
+
+canvas{
+    background:white;
+    border-radius:10px;
+    padding:10px;
+}
+
+pre{
+    background:black;
+    color:#00ff00;
+    height:250px;
+    overflow:auto;
+    padding:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Cache Simulator Dashboard</h1>
+
+<div class="card">
+
+<h3>Simulation Configuration</h3>
+
+<form id="form">
+
+<input type="file" name="trace" required><br>
+
+<select name="cacheType">
+<option value="0">Set-Associative</option>
+<option value="2">VWay-2</option>
+<option value="4">VWay-4</option>
+</select>
+
+<input type="number" name="size" placeholder="Cache Size (default 32768)">
+<input type="number" name="block" placeholder="Block Size (default 64)">
+<input type="number" name="assoc" placeholder="Associativity (default 4)">
+
+<button>Run Simulation</button>
+
+</form>
+
+</div>
+
+<div class="card">
+
+<h3>Parsed Results</h3>
+
+<table id="table"></table>
+
+</div>
+
+<div class="card">
+
+<h3>Miss Rate Visualization</h3>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+<div class="card">
+
+<h3>Simulator Raw Output</h3>
+
+<pre id="raw"></pre>
+
+</div>
+
+</div>
+
+<script>
+
+let chartInstance;
+
+document.getElementById("form").onsubmit = async e=>{
+
+    e.preventDefault();
+
+    let formData = new FormData(e.target);
+
+    let res = await fetch("/run",{
+        method:"POST",
+        body:formData
+    });
+
+    let text = await res.text();
+
+    document.getElementById("raw").innerText = text;
+
+    parseResult(text);
+
+};
+
+function parseResult(t){
+
+    let reads = +t.match(/READS\s+(\d+)/)[1];
+    let rmiss = +t.match(/READ MISSES\s+(\d+)/)[1];
+    let writes = +t.match(/WRITES\s+(\d+)/)[1];
+    let wmiss = +t.match(/WRITE MISSES\s+(\d+)/)[1];
+    let wb = +t.match(/WRITEBACKS\s+(\d+)/)[1];
+
+    let rrate = (rmiss/reads*100).toFixed(3);
+    let wrate = (wmiss/writes*100).toFixed(3);
+
+    document.getElementById("table").innerHTML =
+    `
+    <tr>
+        <th>Reads</th>
+        <th>Read Miss %</th>
+        <th>Writes</th>
+        <th>Write Miss %</th>
+        <th>Writebacks</th>
+    </tr>
+    <tr>
+        <td>${reads}</td>
+        <td>${rrate}</td>
+        <td>${writes}</td>
+        <td>${wrate}</td>
+        <td>${wb}</td>
+    </tr>
+    `;
+
+    drawChart(rrate,wrate);
+
+}
+
+function drawChart(r,w){
+
+    if(chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(
+        document.getElementById("chart"),
+        {
+            type:"bar",
+            data:{
+                labels:["Read Miss %","Write Miss %"],
+                datasets:[
+                    {
+                        label:"Miss Rate",
+                        data:[r,w],
+                        backgroundColor:["#3b82f6","#ef4444"]
+                    }
+                ]
+            },
+            options:{
+                responsive:true,
+                plugins:{
+                    legend:{display:true}
+                }
+            }
+        }
+    );
+
+}
+
+</script>
+
+</body>
+</html>
